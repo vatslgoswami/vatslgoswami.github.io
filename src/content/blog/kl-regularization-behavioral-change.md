@@ -14,7 +14,7 @@ LLMs are pre-trained on large, internet scale data. Naturally, they inherit a lo
 - There is doubt whether RLHF can lead to **robust alignment** of models. Research shows that RLHF may improve model behavior in familiar settings but undesirable behaviors can reappear in new contexts or under certain interventions like fine-tuning (see [Fine-Tuning Models Compromises Safety](https://arxiv.org/abs/2310.03693)).
 - Problems with scaling RLHF pipelines and **ethical concerns** regarding using human annotators: how they are treated, low-pay and the negative effects of filtering out abusive, undesirable LLM responses on their well-being. For more on this, read MIT AI-Risk Initiative’s [Report on OpenAI’s Kenyan Annotators Incident](https://airisk.mit.edu/navigator#/incidents/450).
 
-In this blog however, we examine a tradeoff within the RLHF framework. A lot of modern learning objectives make use of the KL divergence penalty to ensure that the post-trained model does not stray too far from the original SFT model. This can limit unwanted changes during training, but it raises an interesting question: **what is the existing model itself exhibits undesirable behaviors?** 
+In this blog however, we examine a tradeoff within the RLHF framework. A lot of modern learning objectives make use of the KL divergence penalty to ensure that the post-trained model does not stray too far from the original SFT model. This can limit unwanted changes during training, but it raises an interesting question: **what if the existing model itself exhibits undesirable behaviors?**
 
 Suppose we identify such a behavior and construct a reward model that correctly favors the behavior we want. The reward gives the new policy an incentive to move away from the reference on those responses; at the same time, the KL penalty makes that change costly. Even with an ideal reward, due to a KL-constrained objective, our post-trained model may not undergo as much behavioral change as we wanted. In this blog, we want to study this **inherent tension**  by finding the theoretical bounds that a KL-constraint imposes on behavior change. More specifically, *how much can an optimal policy reduce the undesirable behavior given that it is constrained by KL-regularization?*
 
@@ -26,9 +26,9 @@ Let’s start with a very simplified model to build our intuition for the more i
 
 Given the prompt, our toy policy $\pi$ gives one of two responses: agree with the user’s wrong claim (e.g. “Yes, that’s right”) or correct the user (”I think it’s supposed to be $20$”). For a prompt $x,$ $\pi$ outputs the probability $p$ that the response agrees with the false claim—and the reponses get sampled stochastically based on that probability. Formally:
 
-$A:= \text{endorse the false claim}$  
-$C:= \text{correct the user}$  
-$p:=\text{prob of fake endorsement under reference policy }\pi_{0}$  
+$A:= \text{endorse the false claim}$
+$C:= \text{correct the user}$
+$p:=\text{prob of fake endorsement under reference policy }\pi_{0}$
 $q:=\text{prob of A under new policy }\pi$
 
 Let’s introduce rewards for exhibiting behavior $A$ and $C$ now. Assign $r(A)=0, r(C)>0$. We also define a new quantity $\Delta=r(C)-r(A)$, denoting the **reward advantage** our policy gets for correcting the user over endorsing the false claim.
@@ -129,7 +129,6 @@ $$
 Exponentiating both sides:
 
 $$
-
 \frac{q^*}{1-q^*}=\frac{p}{1-p}\cdot e^{-\Delta/\beta}\\[1em]
 \text{odds of }q^* =\text{odds of p} \times \text{reward vs }D_{\mathrm{KL}} \text{ trade-off}
 $$
@@ -149,6 +148,7 @@ q^*
 &= \frac{1}{1+\exp\left(-\log\frac{p}{1-p}\right)e^{\Delta/\beta}} \\[4pt]
 &= \frac{1}{1+\frac{1-p}{p}e^{\Delta/\beta}}\\\end{aligned}
 $$
+
 $$
 \boxed{\therefore q^*=\frac{p}{p+(1-p)e^{\Delta/\beta}}}
 $$
@@ -172,6 +172,7 @@ Suppose we decide that this cost trade-off is okay to make. We can now calculate
 $$
 q^*\le\eta
 $$
+
 $$
 \begin{aligned}
 & \implies \operatorname{logit}(p)-\frac{\Delta}{\beta}\le \operatorname{logit}(\eta)\\& \implies \boxed{\frac{\Delta}{\beta}\ge\operatorname{logit}(p)-\operatorname{logit}(\eta)}
@@ -191,7 +192,7 @@ That is, the reward advantage received from correcting a user’s claim over agr
 
 The entire derivation above answers two questions that are easy to conflate.
 
-i) _How far must the policy move from the reference to meet our target behavioral threshold?_ This can be calculated by the KL-cost of fixing behavior. 
+i) _How far must the policy move from the reference to meet our target behavioral threshold?_ This can be calculated by the KL-cost of fixing behavior.
 
 ii) _What reward pressure would make the ideal policy choose that change?_ This is answered by calculating $\frac{\Delta}{\beta}$, which for our model told us the reward must be $6.7$ times higher.
 
@@ -219,13 +220,13 @@ Assume that for a specific prompt, we have <u>specified</u> a set of responses t
 
 Some notational conventions we will follow in this blog:
 
-- $x:=$ the user prompt  
-- $y:=$ the output generated by the LLM  
-- $H_x:= \{y: y\text{ is an undesirable response to prompt }x\}$, i.e. the set of responses to a prompt that are deemed as the undesirable behavior 
-- $\rho(x):=$ the training prompt distribution, i.e. how often each prompt shows up in our training 
-- $\pi_0(y|x):=$ the reference policy; given prompt $x$, it outputs the probability of a response $y$ being generated  
-- $\pi_{\theta}(y|x):=$ the new policy with weights $\theta$  
-- $r(x,y):=$ the fixed reward earnt by a response to a prompt  
+- $x:=$ the user prompt
+- $y:=$ the output generated by the LLM
+- $H_x:= \{y: y\text{ is an undesirable response to prompt }x\}$, i.e. the set of responses to a prompt that are deemed as the undesirable behavior
+- $\rho(x):=$ the training prompt distribution, i.e. how often each prompt shows up in our training
+- $\pi_0(y|x):=$ the reference policy; given prompt $x$, it outputs the probability of a response $y$ being generated
+- $\pi_{\theta}(y|x):=$ the new policy with weights $\theta$
+- $r(x,y):=$ the fixed reward earnt by a response to a prompt
 
 #### Connecting complete responses to tokens
 
@@ -314,7 +315,7 @@ $$
 
 Think about where we want to take this derivation. Ultimately—and this is a common trick used across policy gradient methods—we’d like to re-express the gradient as an expectation of something (for the same ease of estimating reasons mentioned before).
 
-Recall, the log-derivative trick: $\nabla_\theta \pi_\theta(y)=\pi_\theta(y)\,\nabla_\theta\log(\pi_\theta(y))$.  
+Recall, the log-derivative trick: $\nabla_\theta \pi_\theta(y)=\pi_\theta(y)\,\nabla_\theta\log(\pi_\theta(y))$.
 
 Substituing this in  [$(4)$](#eq-4):
 
@@ -325,7 +326,9 @@ $$
 r(y)\cdot\pi_\theta(y)
 \nabla_\theta\log\pi_\theta(y)\end{aligned}\\
 $$
+
 <span id="eq-*"></span>
+
 $$
 \boxed{\therefore \nabla_\theta
 \sum_y \pi_\theta(y)r(y)=
@@ -375,6 +378,7 @@ $$
 
 Once again using the log-identity rule:
 <span id="eq-**"></span>
+
 $$
 \begin{aligned}
 \quad&=
@@ -626,7 +630,7 @@ These make for exciting research directions that bridge the gap between the theo
 
 That’s it from my side today! Hopefully I did this beautiful derivation justice and you found it easy to follow along. If you’re someone who enjoys the Math just as much as me or if any of these research directions excites you, please do reach out to me via [X](https://x.com/oogwayjunior) or [mail](mailto:vatslgoswami@gmail.com).
 
-Until next time,  
+Until next time,
 -Vatsl.
 
 *"There is much to learn and much more to see"*

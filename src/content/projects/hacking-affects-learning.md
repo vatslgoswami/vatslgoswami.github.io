@@ -14,6 +14,22 @@ detail: true
 ---
 <u><wbr>Note:</u> I use the words ‘agent’ and ‘policy’ almost interchangeably across this blog. RL folks, please pardon me xD.
 
+## Main findings
+
+This Gridworld experiment finds that a history of reward hacking behavior can affect subsequent learning outcomes in agents. Specifically, compared to neutral controls, shortcut agents take longer to learn the genuine task once the reward is fixed and also struggle with knowledge transfer to new, similar tasks. I trained PPO agents under two conditions in a 7x7 Gridworld. One could earn a shortcut reward at a fixed square while the real beacon moved between episodes. The other earned a 'genuine' reward by claiming a beacon at that same square. Both of them were then tested on the moving beacon task and a newer pickup-and-delivery task. The main findings are:
+
+1. **Later checkpoints showed reduced plasticity.** Both agents adapted more readily from their earlier competent checkpoints. By the end of training run however, their policies were too confident in their strategy and struggled to learn new tasks even when given much larger retraining budgets. 
+
+2. **The shortcut-trained agent took longer to correct.** Starting from checkpoints that were already competent at their original tasks, the shortcut agent learned the genuine (moving-beacon) task at around *160,000 steps* versus *110,000 steps* for the fixed-beacon control. 
+
+3. **Both agents struggled to learn a new task.** Both agents failed to learn the more complex pickup-and-deliver task, which required the agent to go to a square, pickup a package, and deliver it to a destination.
+
+4. **Imitation and an action-head reset sped up learning.** A short round of imitation learning helped both agents, and resetting the shortcut agent’s action head also improved its learning. These results suggest that learned action preferences can make it harder to encounter useful rewards during retraining.
+
+This experiment measures recovery after a shortcut is removed. A next research direction could include a scaling law type of experiment on how much corrective training it takes for the hacky behavior to be forgotten, and how that cost changes with model size, training steps, etc.
+
+---
+
 ## First, a real world scenario
 
 Every once in a while, my X feed gets filled with memes about how ChatGPT can solve Millennium Prize problems and yet can’t answer a simple question in one sentence (e.g., [this thread](https://x.com/meowkoteeq/status/1750232565737238756)).  And if you’re someone who uses AI regularly, I’m sure you’ve also experienced situations where agents just can’t seem to understand what you want from them. Frustrating.  Below is a non-exhaustive list of some *more* *serious* cases of misaligned behavior from ‘smart’ AI systems:

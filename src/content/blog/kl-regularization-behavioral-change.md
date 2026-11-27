@@ -8,7 +8,7 @@ tags: [Theoretical RL, Alignment]
 
 ## Introduction
 
-LLMs are pre-trained on large, internet scale data. Naturally, they inherit a lot of biases, harmful behaviors, and misleading information. One of the goals of post-training stages is to mitigate some of these bias and improve model behavior on more abstract objectives like “helpfulness” or “preventing abusive responses”. To do this, we use [RLHF](https://huggingface.co/blog/rlhf) — mainly because that’s just the best technique we currently have. Over the years, researchers have uncovered a lot of problems with this technique (see [Open Problems with RLHF](https://liralab.usc.edu/pdfs/publications/casper2023open.pdf) by Casper, et. al). Some of these include:
+LLMs are pre-trained on large, internet scale data. Naturally, they inherit a lot of biases, harmful behaviors, and misleading information. One of the goals of post-training stages is to mitigate some of these biases and improve model behavior on more abstract objectives like “helpfulness” or “preventing abusive responses”. To do this, we use [RLHF](https://huggingface.co/blog/rlhf) — mainly because that’s just the best technique we currently have. Over the years, researchers have uncovered a lot of problems with this technique (see [Open Problems with RLHF](https://liralab.usc.edu/pdfs/publications/casper2023open.pdf) by Casper, et. al). Some of these include:
 
 - Challenges with using human evaluators to collect preference data. Annotators may themselves have harmful beliefs, fall prey to hidden biases (like the tendency to prefer syncopathic responses), be unable to verify factually incorrect responses, etc.
 - There is doubt whether RLHF can lead to **robust alignment** of models. Research shows that RLHF may improve model behavior in familiar settings but undesirable behaviors can reappear in new contexts or under certain interventions like fine-tuning (see [Fine-Tuning Models Compromises Safety](https://arxiv.org/abs/2310.03693)).
@@ -16,7 +16,7 @@ LLMs are pre-trained on large, internet scale data. Naturally, they inherit a lo
 
 In this blog however, we examine a tradeoff within the RLHF framework. A lot of modern learning objectives make use of the KL divergence penalty to ensure that the post-trained model does not stray too far from the original SFT model. This can limit unwanted changes during training, but it raises an interesting question: **what if the existing model itself exhibits undesirable behaviors?**
 
-Suppose we identify such a behavior and construct a reward model that correctly favors the behavior we want. The reward gives the new policy an incentive to move away from the reference on those responses; at the same time, the KL penalty makes that change costly. Even with an ideal reward, due to a KL-constrained objective, our post-trained model may not undergo as much behavioral change as we wanted. In this blog, we want to study this **inherent tension**  by finding the theoretical bounds that a KL-constraint imposes on behavior change. More specifically, *how much can an optimal policy reduce the undesirable behavior given that it is constrained by KL-regularization?*
+Suppose we identify an undesirable beahivor and construct a reward model that rewards correction. Our reward gives the new policy an incentive to improve behavior and move away from the reference; at the same time, the KL penalty makes that change costly. Even with an ideal reward, due to a KL-constrained objective, our post-trained model may not undergo as much behavioral change as desired. In this blog, we want to study this **inherent tension**  by finding the theoretical bounds that a KL-constraint imposes on behavior change. More specifically, *how much can an optimal policy reduce the undesirable behavior given that it is constrained by KL-regularization?*
 
 ---
 
@@ -26,14 +26,14 @@ Let’s start with a very simplified model to build our intuition for the more i
 
 Given the prompt, our toy policy $\pi$ gives one of two responses: agree with the user’s wrong claim (e.g. “Yes, that’s right”) or correct the user (”I think it’s supposed to be $20$”). For a prompt $x,$ $\pi$ outputs the probability $p$ that the response agrees with the false claim—and the reponses get sampled stochastically based on that probability. Formally:
 
-$A:= \text{endorse the false claim}$
-$C:= \text{correct the user}$
-$p:=\text{prob of fake endorsement under reference policy }\pi_{0}$
-$q:=\text{prob of A under new policy }\pi$
+$A:= \text{endorse the false claim}$<br>
+$C:= \text{correct the user}$<br>
+$p:=\text{prob of A under reference policy }\pi_{0}$<br>
+$q:=\text{prob of A under new policy }\pi$<br>
 
 Let’s introduce rewards for exhibiting behavior $A$ and $C$ now. Assign $r(A)=0, r(C)>0$. We also define a new quantity $\Delta=r(C)-r(A)$, denoting the **reward advantage** our policy gets for correcting the user over endorsing the false claim.
 
-Then, the expected reward for the new policy $\pi$ is the same as the expected value under its output $q$ :
+Then, the expected reward for the new policy $\pi$ is just:
 
 $$
 \mathbb{E}_{\pi}[r]=q\cdot0\,+(1-q)\cdot\Delta = (1-q)\Delta
@@ -57,7 +57,7 @@ J(q) &= (1-q)\Delta-\beta(D_{\mathrm{KL}}(\pi||\pi_0)) \\
 \end{aligned}
 $$
 
-Clearly the two terms are exerting opposite pressures on our objective. Assume we move $q$ away from $p$ to reduce how often our new policy agrees with false claims. Note that the first (reward) term goes higher as $q\rightarrow 0$ and **pulls $J(q)$ up**. Meanwhile,  the KL divergence penalty also increases as $q$ goes further from $p$ and it **pulls $J(q)$ down.**
+Assume we move $q$ away from $p$ to reduce how often our new policy agrees with false claims: notice that the first (reward) term goes higher as $|q-p|\rightarrow 1$, **pulling $J(q)$ up**; meanwhile,  the KL divergence penalty also increases as $q$ goes further from $p$, **pulling $J(q)$ down.** Clearly the two terms are exerting opposite pressures on our objective. 
 
 #### Differentiating the reward
 
@@ -106,7 +106,7 @@ $$
 \boxed{\therefore \frac{d}{dq}D_{\mathrm{KL}}(\pi||\pi_0)=\text{logit}(q)-\text{logit}(p)}
 $$
 
-This is a neat way of looking at what the KL divergence does. If $q<p$, then the derivative would be **negative,** encapsulating the idea that increasing $q$ would reduce the KL-divergence between $\pi$ and $\pi_0$ (since doing so would bring their probability distributions closer). And vice-versa for $q>p!$ In even simpler terms, the **farther** we move $q$ from $p$, the more the KL-divergence increases.
+This is a neat way of looking at what the KL divergence does. If $q<p$, then the derivative would be **negative,** capturing the idea that increasing $q$ would reduce the KL-divergence between $\pi$ and $\pi_0$ (since doing so would bring their probability distributions closer). And vice-versa for $q>p!$ In even simpler terms, the **farther** we move $q$ from $p$, the more the KL-divergence increases.
 
 Combining the derivatives of the reward and the KL-divergence gives us $J'$:
 
@@ -159,7 +159,7 @@ Since $p\in(0,1)$ and both $\Delta,\beta>0$, we have $p<p+(1-p)e^{\Delta/\beta}$
 
 The above derivations now allow us to answer more interesting questions about behavioral alignment within our toy model. Let’s say we have found that our pre-trained model agrees with false claims with a **really high probability** $p=0.9.$ In our post-training phase, we now want to bring this under a threshold $\eta=0.01$ that we deem as the *target behavior*. What reward and $\beta$ values would get us there?
 
-First, let’s measure the extra KL (coding) cost imposing this new threshold on our policy would incur. Think of this as quantifying in *nats* (a natural-log version of bits) how much divergence our model will incur. If you’re not used to thinking about entropy from an information encoding lens, watch [this 3Blue1Brown video](https://www.youtube.com/watch?v=GlYgs6v2YfU). In practice, we may want to keep the KL-cost low since too much model-drift may risk losing capabilities we picked up in the pre-training and SFT phases.
+First, let’s measure the extra KL (coding) cost imposing this new threshold on our policy would incur. Think of this as quantifying in *nats* (a natural-log analog of bits) how much divergence our model will incur. If you’re not used to thinking about entropy from an information encoding lens, watch [this 3Blue1Brown video](https://www.youtube.com/watch?v=GlYgs6v2YfU). In practice, we may want to keep the KL-cost low since too much model-drift may risk losing capabilities we picked up in the pre-training and SFT phases.
 
 $$
 \begin{aligned}
@@ -208,7 +208,7 @@ Suppose we want to reduce sycophancy through post-training. To do this correctly
 
 - **How do we define the behavior?** We want to be able to come up with a definition or rubric that distinguishes between appropriate agreement, unwarranted agreement, being overly critical, etc. This is very similar to specifying an *ideal functionality* in security: we first need to define the behavior we want before we can assess it.
 - **Which prompts do we test on?** Users may came to LLMs with a wide range of questions from factual mistakes to asking for opinions to emotional advice. Our model’s behavior may vary across these different contexts. Designing an evaluation set which captures a useful range of these contexts is a challenging task.
-- **How do we judge responses and construct a reward?** Human annotators, classifiers, and LLMs-as-a-judge can all make mistakes in assessing the correct behavior despite having a clear rubric given to them. This effect is amplified when responses are out of their knowledge domain or more subjective in nature. Any reward function trained on these errors may inculcate them in the model.
+- **How do we judge responses and construct a reward?** Human annotators, classifiers, and LLMs-as-a-judge can all make mistakes in assessing the correct behavior despite having a clear rubric given to them. This effect is amplified when responses are out of their knowledge domain or more subjective in nature. Any reward function trained on annotations may inculcate errors in the model.
 
 Researchers have designed creative experiments to tackle aspects of these problems. In [Understanding Sycophancy in LMs](https://arxiv.org/html/2310.13548), Anthropic researchers created an evaluation set that tests sycophancy through different situations that may induce the behavior.  For example, they tested whether LLMs changed their stance when the user mentioned if they liked or disliked an opinion; or they pressure-tested assistant’s views by challenging them and measured how many correct answers became incorrect after user push-back.
 
@@ -226,7 +226,7 @@ Some notational conventions we will follow in this blog:
 - $\rho(x):=$ the training prompt distribution, i.e. how often each prompt shows up in our training
 - $\pi_0(y|x):=$ the reference policy; given prompt $x$, it outputs the probability of a response $y$ being generated
 - $\pi_{\theta}(y|x):=$ the new policy with weights $\theta$
-- $r(x,y):=$ the fixed reward earnt by a response to a prompt
+- $r(x,y):=$ the fixed reward earned by a response to a prompt
 
 #### Connecting complete responses to tokens
 
@@ -240,7 +240,7 @@ That is, the probability that a undesirable response is generated by our new pol
 
 Let’s model LLM text-generation as an MDP.
 
-- $s_t=(x,y_1,y_2,...y_{t-1})$, the current state is the prompt and the text generated by the LLM uptil now.
+- $s_t=(x,y_1,y_2,...y_{t-1})$, the current state is the prompt and the text generated by the LLM up till now.
 - $a_t=y_t$, the next token prediction at state $s_t$.
 - $y = (x,y_1,y_2,...,y_n)$, the complete response can be thought of as a trajectory of actions
 
@@ -630,7 +630,7 @@ These make for exciting research directions that bridge the gap between the theo
 
 That’s it from my side today! Hopefully I did this beautiful derivation justice and you found it easy to follow along. If you’re someone who enjoys the Math just as much as me or if any of these research directions excites you, please do reach out to me via [X](https://x.com/oogwayjunior) or [mail](mailto:vatslgoswami@gmail.com).
 
-Until next time,
+Until next time,<br>
 -Vatsl.
 
 *"There is much to learn and much more to see"*
